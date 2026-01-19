@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Collision Physics Game</title>
+
+<style>
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  background: #020617;
+  color: white;
+  text-align: center;
+}
+
+header {
+  padding: 15px;
+  font-size: 22px;
+  font-weight: bold;
+}
+
+.panel {
+  background: #020617;
+  padding: 15px;
+  margin: 10px auto;
+  width: 95%;
+  max-width: 750px;
+  border-radius: 10px;
+}
+
+button {
+  padding: 8px 16px;
+  margin: 5px;
+  background: #22c55e;
+  border: none;
+  border-radius: 6px;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+button.secondary {
+  background: #38bdf8;
+}
+
+input, select {
+  padding: 4px;
+  width: 80px;
+}
+
+.road {
+  position: relative;
+  height: 150px;
+  background: #334155;
+  margin: 20px auto;
+  border-radius: 10px;
+  max-width: 800px;
+}
+
+.car {
+  position: absolute;
+  width: 80px;
+  height: 40px;
+  top: 55px;
+  border-radius: 6px;
+}
+
+.car1 { background: red; left: 60px; }
+.car2 { background: blue; right: 60px; }
+
+canvas {
+  background: #020617;
+  border-radius: 10px;
+  margin-top: 10px;
+}
+
+.hidden { display: none; }
+
+.timer {
+  font-size: 18px;
+  color: #facc15;
+}
+</style>
+</head>
+
+<body>
+
+<header>🚗 Collision Physics Game (Advanced)</header>
+
+<div class="panel">
+<b>Level:</b> <span id="level">1</span><br><br>
+
+Collision Type:
+<select id="type">
+  <option value="elastic">Elastic</option>
+  <option value="inelastic">Perfectly Inelastic</option>
+</select>
+
+<br><br>
+
+Car 1 Mass <input id="m1" type="number" value="1000">
+Velocity <input id="v1" type="number" value="8"><br><br>
+
+Car 2 Mass <input id="m2" type="number" value="1200">
+Velocity <input id="v2" type="number" value="-4"><br><br>
+
+<button onclick="start()">Start</button>
+<button onclick="pause()">Pause</button>
+<button onclick="resume()">Resume</button>
+</div>
+
+<div class="road">
+  <div class="car car1" id="car1"></div>
+  <div class="car car2" id="car2"></div>
+</div>
+
+<div class="panel">
+<b>Velocity–Time Graph</b><br>
+<canvas id="graph" width="650" height="250"></canvas>
+</div>
+
+<div class="panel">
+<b>Results</b><br>
+<div id="results">—</div>
+</div>
+
+<div class="panel">
+<b>Quiz Mode (Randomized)</b><br>
+<button class="secondary" onclick="startQuiz()">Generate Quiz</button>
+<div id="quiz"></div>
+<div class="timer" id="timer"></div>
+<div id="answer" class="hidden"></div>
+</div>
+
+<script>
+let paused = false, t = 0, anim;
+let v1f = 0, v2f = 0;
+let level = 1;
+
+function start() {
+  paused = false;
+  t = 0;
+
+  const m1 = +m1input.value;
+  const v1 = +v1input.value;
+  const m2 = +m2input.value;
+  const v2 = +v2input.value;
+  const type = collisionType.value;
+
+  if (type === "elastic") {
+    v1f = ((m1 - m2)/(m1 + m2))*v1 + (2*m2/(m1 + m2))*v2;
+    v2f = (2*m1/(m1 + m2))*v1 + ((m2 - m1)/(m1 + m2))*v2;
+  } else {
+    v1f = v2f = (m1*v1 + m2*v2) / (m1 + m2);
+  }
+
+  results.innerHTML = `
+  Final velocity of Car 1: ${v1f.toFixed(2)} m/s<br>
+  Final velocity of Car 2: ${v2f.toFixed(2)} m/s
+  `;
+
+  drawGraph();
+  animate();
+}
+
+function animate() {
+  cancelAnimationFrame(anim);
+  function frame() {
+    if (!paused) {
+      car1.style.left = 60 + t * 3 + "px";
+      car2.style.right = 60 + t * 3 + "px";
+      if (t > 100) {
+        car1.style.left = 360 + v1f * (t-100) * 0.5 + "px";
+        car2.style.right = 360 - v2f * (t-100) * 0.5 + "px";
+      }
+      t++;
+    }
+    anim = requestAnimationFrame(frame);
+  }
+  frame();
+}
+
+function pause(){ paused = true; }
+function resume(){ paused = false; }
+
+function drawGraph() {
+  const ctx = graph.getContext("2d");
+  ctx.clearRect(0,0,650,250);
+
+  ctx.strokeStyle = "white";
+  ctx.beginPath();
+  ctx.moveTo(40,20);
+  ctx.lineTo(40,230);
+  ctx.lineTo(640,230);
+  ctx.stroke();
+
+  ctx.strokeStyle = "red";
+  ctx.beginPath();
+  ctx.moveTo(40,130);
+  ctx.lineTo(340,130);
+  ctx.lineTo(640,130 - v1f * 5);
+  ctx.stroke();
+
+  ctx.strokeStyle = "blue";
+  ctx.beginPath();
+  ctx.moveTo(40,150);
+  ctx.lineTo(340,150);
+  ctx.lineTo(640,150 - v2f * 5);
+  ctx.stroke();
+}
+
+/* RANDOMIZED QUIZ */
+function startQuiz() {
+  const m1 = rand(500,2000);
+  const m2 = rand(500,2000);
+  const v1 = rand(5,15);
+  const v2 = rand(-10,-3);
+  const type = Math.random() > 0.5 ? "Elastic" : "Inelastic";
+
+  let correct;
+
+  if (type === "Elastic") {
+    correct = ((m1 - m2)/(m1 + m2))*v1 + (2*m2/(m1 + m2))*v2;
+  } else {
+    correct = (m1*v1 + m2*v2)/(m1 + m2);
+  }
+
+  quiz.innerHTML = `
+  <b>${type} Collision</b><br><br>
+  m₁ = ${m1} kg, v₁ = ${v1} m/s<br>
+  m₂ = ${m2} kg, v₂ = ${v2} m/s<br><br>
+  Find final velocity of Car 1.
+  `;
+
+  answer.innerHTML = `Correct Answer: ${correct.toFixed(2)} m/s`;
+  answer.classList.add("hidden");
+
+  let time = 300;
+  timer.innerText = "Answer unlocks in 5:00";
+
+  const countdown = setInterval(() => {
+    time--;
+    timer.innerText = `Answer unlocks in ${Math.floor(time/60)}:${(time%60).toString().padStart(2,"0")}`;
+    if (time <= 0) {
+      clearInterval(countdown);
+      timer.innerText = "Answer unlocked";
+      answer.classList.remove("hidden");
+      level++;
+      levelSpan.innerText = level;
+    }
+  },1000);
+}
+
+function rand(min,max){ return Math.floor(Math.random()*(max-min+1))+min; }
+
+/* ELEMENT SHORTCUTS */
+const m1input = document.getElementById("m1");
+const v1input = document.getElementById("v1");
+const m2input = document.getElementById("m2");
+const v2input = document.getElementById("v2");
+const collisionType = document.getElementById("type");
+const car1 = document.getElementById("car1");
+const car2 = document.getElementById("car2");
+const graph = document.getElementById("graph");
+const results = document.getElementById("results");
+const quiz = document.getElementById("quiz");
+const answer = document.getElementById("answer");
+const timer = document.getElementById("timer");
+const levelSpan = document.getElementById("level");
+</script>
+
+</body>
+</html>
